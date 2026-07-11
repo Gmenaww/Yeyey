@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Feto Run: Final Blessing 👶👙🍑</title>
+    <style>
+        :root { --neon: #33ffcc; --bg: #050505; --bikini: #ff3399; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background-color: var(--bg); color: #fff;
+            font-family: 'Arial Black', sans-serif;
+            overflow: hidden; display: flex; align-items: center;
+            justify-content: center; height: 100vh;
+            user-select: none; touch-action: manipulation;
+        }
+
+        /* --- TÍTULO Y TORTUGAS --- */
+        @keyframes dance {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); }
+            50% { transform: translate(-50%, -48%) scale(1.05); }
+        }
+        .fondo-texto {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            font-size: 10vw; color: rgba(255, 255, 255, 0.1);
+            z-index: 0; text-transform: uppercase; animation: dance 2s infinite ease-in-out;
+            text-shadow: 0 0 20px var(--neon); pointer-events: none;
+        }
+        .tortuga-bg {
+            position: fixed; font-size: 80px; bottom: 15%; z-index: 0; opacity: 0.2;
+            animation: dance 1.2s infinite alternate ease-in-out;
+        }
+
+        /* --- JUEGO --- */
+        #game-container {
+            position: relative; width: 100%; max-width: 800px; height: 300px;
+            border-bottom: 3px solid #fff; z-index: 1; overflow: hidden;
+        }
+        #player { position: absolute; bottom: 0; left: 60px; font-size: 60px; z-index: 10; }
+        .letter-enemy { position: absolute; bottom: 0; font-size: 50px; font-weight: 900; color: #fff; }
+
+        /* --- UI --- */
+        #ui {
+            position: fixed; top: 20px; display: flex; gap: 30px; font-size: 20px;
+            z-index: 100; background: rgba(0,0,0,0.7); padding: 10px 20px; border-radius: 20px;
+        }
+        #msg {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            text-align: center; display: none; background: rgba(0,0,0,0.95);
+            padding: 30px; border: 3px solid red; z-index: 200; width: 90%;
+        }
+        .btn-retry {
+            margin-top: 20px; padding: 12px 30px; background: red; color: #fff;
+            border: none; font-weight: bold; font-size: 1.5rem; cursor: pointer;
+        }
+        
+        /* BOTONES DE CONTROL */
+        #btn-fs {
+            position: fixed; bottom: 20px; left: 20px; font-size: 40px;
+            background: rgba(255,255,255,0.1); border: none; z-index: 101; cursor: pointer;
+            border-radius: 50%; padding: 10px;
+        }
+        #btn-bikini {
+            position: fixed; bottom: 20px; right: 20px; font-size: 60px;
+            background: rgba(255, 51, 153, 0.2); border: 2px solid var(--bikini);
+            z-index: 101; cursor: pointer; border-radius: 20px; padding: 15px;
+            color: var(--bikini); text-shadow: 0 0 15px var(--bikini);
+        }
+    </style>
+</head>
+<body onclick="handleJump()">
+
+    <div class="fondo-texto">FETO VIVIENTE</div>
+    <div class="tortuga-bg" style="left: 10%;">🐢</div>
+    <div class="tortuga-bg" style="right: 10%; animation-delay: 0.5s;">🐢</div>
+    
+    <button id="btn-fs" onclick="toggleFS(event)">🐢</button>
+    <button id="btn-bikini" onclick="handleJump(event)">👙</button>
+
+    <div id="ui">
+        <div>LVL: <span id="lvl">1</span></div>
+        <div>PUNTOS: <span id="score">0</span></div>
+    </div>
+
+    <div id="game-container">
+        <div id="player">👶</div>
+        <div id="msg">
+            <h1 style="color:red; font-size: 1.8rem;">Que bendición<br>ya vali súper verga.</h1>
+            <p id="final-score" style="margin-top: 10px;"></p>
+            <button class="btn-retry" onclick="resetGame(event)">REINTENTAR</button>
+        </div>
+    </div>
+
+    <script>
+        const player = document.getElementById('player');
+        const container = document.getElementById('game-container');
+        const scoreEl = document.getElementById('score');
+        const lvlEl = document.getElementById('lvl');
+        const msgBox = document.getElementById('msg');
+        
+        let posY = 0, velY = 0, gravity = -0.7, jumpForce = 14;
+        let isGrounded = true, score = 0, level = 1, isGameOver = false;
+        let gameSpeed = 7, obstacles = [], spawnTimer = 0, musicStarted = false;
+        let animationId;
+        
+        const nombreFeto = "FETOVIVIENTE".split("");
+        let letraIdx = 0;
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        // --- VOCES ---
+        function say(text, speed = 1.2, pitch = 0.5) {
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'es-ES';
+            utterance.pitch = pitch;
+            utterance.rate = speed;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function playNote(freq, dur, type = 'sine', vol = 0.04) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + dur);
+        }
+
+        function playMusic(idx = 0) {
+            const notes = [196, 174, 155, 130, 196, 233, 261, 311];
+            playNote(notes[idx % notes.length], 1.5, 'sine', 0.03);
+            setTimeout(() => { playMusic(idx + 1); }, 1200);
+        }
+
+        function handleJump(e) {
+            if (e) e.stopPropagation();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            if (!musicStarted) { playMusic(); musicStarted = true; }
+            if (!isGameOver && isGrounded) {
+                velY = jumpForce;
+                isGrounded = false;
+                playNote(400, 0.1, 'triangle', 0.05); 
+            }
+        }
+
+        function toggleFS(e) {
+            e.stopPropagation();
+            if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+            else document.exitFullscreen();
+        }
+
+        function update() {
+            if (isGameOver) return;
+            velY += gravity;
+            posY += velY;
+            if (posY <= 0) { posY = 0; velY = 0; isGrounded = true; }
+            player.style.bottom = posY + 'px';
+
+            spawnTimer++;
+            if (spawnTimer > Math.max(35, 110 - (gameSpeed * 4))) {
+                const el = document.createElement('div');
+                el.className = 'letter-enemy';
+                el.innerText = nombreFeto[letraIdx];
+                letraIdx = (letraIdx + 1) % nombreFeto.length;
+                el.style.right = '-60px';
+                container.appendChild(el);
+                obstacles.push({ el: el, x: -60, passed: false });
+                spawnTimer = 0;
+            }
+
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                let o = obstacles[i];
+                o.x += gameSpeed;
+                o.el.style.right = o.x + 'px';
+
+                if (!o.passed && o.x > container.offsetWidth - 110) {
+                    score++;
+                    scoreEl.innerText = score;
+                    o.passed = true;
+                    say("culo"); 
+                    if (score % 15 === 0) {
+                        level++;
+                        gameSpeed += 1.3;
+                        lvlEl.innerText = level;
+                        playNote(600, 0.3, 'sine', 0.05); 
+                    }
+                }
+
+                const pRect = player.getBoundingClientRect();
+                const oRect = o.el.getBoundingClientRect();
+                if (pRect.right > oRect.left + 15 && pRect.left < oRect.right - 15 && pRect.bottom > oRect.top + 15) {
+                    endGame();
+                }
+                if (o.x > container.offsetWidth + 60) {
+                    o.el.remove();
+                    obstacles.splice(i, 1);
+                }
+            }
+            animationId = requestAnimationFrame(update);
+        }
+
+        function endGame() {
+            isGameOver = true;
+            cancelAnimationFrame(animationId);
+            playNote(100, 0.5, 'sawtooth', 0.1); 
+            msgBox.style.display = 'block';
+            document.getElementById('final-score').innerText = `PUNTOS: ${score}`;
+            // GRITO FINAL SOLICITADO
+            say("Qué bendición, ya valí súper verga", 1.0, 0.4);
+        }
+
+        function resetGame(e) {
+            if (e) e.stopPropagation();
+            isGameOver = false; score = 0; level = 1; gameSpeed = 7; posY = 0; velY = 0; letraIdx = 0; spawnTimer = 0;
+            scoreEl.innerText = "0"; lvlEl.innerText = "1";
+            msgBox.style.display = 'none';
+            obstacles.forEach(o => o.el.remove());
+            obstacles = [];
+            update();
+        }
+
+        update();
+    </script>
+</body>
+</html>
+
